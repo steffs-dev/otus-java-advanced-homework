@@ -7,7 +7,10 @@
     <groupId>ru.otus.java.advanced.project</groupId>
     <artifactId>otus_advanced</artifactId>
     <version>1.0-SNAPSHOT</version>
-    <packaging>jar</packaging>
+    <packaging>pom</packaging>
+    <modules>
+        <module>lesson-32-thread-pools</module>
+    </modules>
     <!--    <modules>-->
     <!--        <module>lesson_08_GC</module>-->
     <!--    </modules>-->
