@@ -10,6 +10,7 @@
     <packaging>pom</packaging>
     <modules>
         <module>lesson-32-thread-pools</module>
+        <module>lesson_33_concurrent_collections</module>
     </modules>
     <!--    <modules>-->
     <!--        <module>lesson_08_GC</module>-->
