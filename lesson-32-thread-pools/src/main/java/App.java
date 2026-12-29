@@ -1,14 +1,22 @@
+import lombok.AccessLevel;
+import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
 
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ThreadFactory;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
 @Slf4j
+@FieldDefaults(level = AccessLevel.PRIVATE)
 public class App {
 
-    private static class CustomThreadFactory implements ThreadFactory {
+    static ExecutorService createThreadPool(int threadNum) {
+        return Executors.newFixedThreadPool(threadNum, new CustomThreadFactory());
+    }
+
+
+    static class CustomThreadFactory implements ThreadFactory {
         private final AtomicInteger counter = new AtomicInteger(1);
 
         @Override
@@ -20,10 +28,10 @@ public class App {
         }
     }
 
-    private static final Object lock = new Object();
-    private static boolean isThread1Turn = true;
+    static final Object lock = new Object();
+    static boolean isThread1Turn = true;
 
-    private static void printDigitsAlternating(boolean isThread1) {
+    static void printDigitsAlternating(boolean isThread1) {
         String threadName = Thread.currentThread().getName();
 
         for (int cycle = 0; cycle < 2; cycle++) {
@@ -44,6 +52,7 @@ public class App {
                 } catch (InterruptedException e) {
                     log.error("InterruptedException in thread {}: {}", threadName, e.getMessage());
                     Thread.currentThread().interrupt();
+                    lock.notifyAll();
                     return;
                 }
             }
@@ -54,13 +63,36 @@ public class App {
         }
     }
 
-    public static void main(String[] args) {
-        final int threadNum = 2;
-        try (ExecutorService pool = Executors.newFixedThreadPool(threadNum, new CustomThreadFactory())) {
-            for (int i = 1; i <= threadNum; i++) {
-                final boolean isThread1 = (i == 1);
-                pool.submit(() -> printDigitsAlternating(isThread1));
+    static void runConcurrentPrinting(int threadNum) {
+        try (ExecutorService pool = createThreadPool(threadNum)) {
+            List<Future<?>> futures = submitTasks(threadNum,pool);
+            awaitTasksCompletion(futures);
+        }
+    }
+    static List<Future<?>> submitTasks(int threadNum, ExecutorService pool){
+        List<Future<?>> futures = new ArrayList<>();
+        for (int i = 1; i <= threadNum; i++) {
+            final boolean isThread1 = (i == 1);
+            Future<?> future = pool.submit(() -> printDigitsAlternating(isThread1));
+            futures.add(future);
+        }
+        return futures;
+    }
+
+    static void awaitTasksCompletion(List<Future<?>> futures){
+        for (Future<?> future : futures) {
+            try {
+                future.get();
+            } catch (ExecutionException e) {
+                log.error("Exception in task: {}", e.getCause().getMessage(), e.getCause());
+            }catch (InterruptedException e){
+                log.error("Main thread has been interrupted while waiting a task completion");
             }
         }
+    }
+
+    public static void main(String[] args) {
+        final int threadNum = 2;
+        runConcurrentPrinting(threadNum);
     }
 }
